@@ -1,0 +1,1581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Text Extractor - OCR Lite</title>
+    <style>
+        /* ============================================
+           CUSTOM FONTS & VARIABLES
+        ============================================ */
+        @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+
+        :root {
+            /* Light Theme (Default) */
+            --bg-primary: #f8f9fa;
+            --bg-secondary: #ffffff;
+            --bg-tertiary: #e9ecef;
+            --text-primary: #1a1a1a;
+            --text-secondary: #6c757d;
+            --text-tertiary: #adb5bd;
+            --accent-primary: #0066cc;
+            --accent-hover: #0052a3;
+            --accent-light: #e6f2ff;
+            --border-color: #dee2e6;
+            --success: #28a745;
+            --warning: #ffc107;
+            --error: #dc3545;
+            --shadow-sm: 0 1px 3px rgba(0,0,0,0.05);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.08);
+            --shadow-lg: 0 10px 30px rgba(0,0,0,0.12);
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0d1117;
+            --bg-secondary: #161b22;
+            --bg-tertiary: #21262d;
+            --text-primary: #e6edf3;
+            --text-secondary: #8b949e;
+            --text-tertiary: #6e7681;
+            --accent-primary: #4493f8;
+            --accent-hover: #358ce8;
+            --accent-light: #1c2938;
+            --border-color: #30363d;
+            --success: #3fb950;
+            --warning: #d29922;
+            --error: #f85149;
+            --shadow-sm: 0 1px 3px rgba(0,0,0,0.3);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.4);
+            --shadow-lg: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        /* ============================================
+           GLOBAL STYLES
+        ============================================ */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'IBM Plex Sans', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        /* ============================================
+           HEADER
+        ============================================ */
+        .header {
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border-color);
+            padding: 1.5rem 2rem;
+            box-shadow: var(--shadow-sm);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(10px);
+        }
+
+        .header-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .logo-icon {
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, var(--accent-primary), #00a8ff);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Space Mono', monospace;
+            font-weight: 700;
+            color: white;
+            font-size: 18px;
+        }
+
+        .logo h1 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .logo span {
+            font-family: 'Space Mono', monospace;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            font-weight: 400;
+            margin-left: 0.5rem;
+        }
+
+        .theme-toggle {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            color: var(--text-primary);
+            font-size: 0.875rem;
+            transition: all 0.2s ease;
+            font-family: 'Space Mono', monospace;
+        }
+
+        .theme-toggle:hover {
+            background: var(--accent-light);
+            border-color: var(--accent-primary);
+        }
+
+        /* ============================================
+           MAIN CONTAINER
+        ============================================ */
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        @media (max-width: 1024px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* ============================================
+           PANELS
+        ============================================ */
+        .panel {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: var(--shadow-md);
+            transition: all 0.3s ease;
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            padding-bottom: 1rem;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        .panel-title {
+            font-size: 1.125rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            font-family: 'Space Mono', monospace;
+        }
+
+        .panel-badge {
+            background: var(--accent-light);
+            color: var(--accent-primary);
+            padding: 0.25rem 0.75rem;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            font-family: 'Space Mono', monospace;
+        }
+
+        /* ============================================
+           FILE UPLOAD
+        ============================================ */
+        .upload-zone {
+            border: 2px dashed var(--border-color);
+            border-radius: 12px;
+            padding: 3rem 2rem;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            background: var(--bg-primary);
+        }
+
+        .upload-zone:hover,
+        .upload-zone.drag-over {
+            border-color: var(--accent-primary);
+            background: var(--accent-light);
+        }
+
+        .upload-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            opacity: 0.5;
+        }
+
+        .upload-text {
+            color: var(--text-secondary);
+            margin-bottom: 0.5rem;
+        }
+
+        .upload-hint {
+            color: var(--text-tertiary);
+            font-size: 0.875rem;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .file-list {
+            margin-top: 1.5rem;
+        }
+
+        .file-item {
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 1rem;
+            margin-bottom: 0.75rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.2s ease;
+        }
+
+        .file-item:hover {
+            border-color: var(--accent-primary);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .file-info {
+            flex: 1;
+        }
+
+        .file-name {
+            font-weight: 500;
+            color: var(--text-primary);
+            margin-bottom: 0.25rem;
+        }
+
+        .file-meta {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            font-family: 'Space Mono', monospace;
+        }
+
+        .file-remove {
+            background: var(--error);
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.875rem;
+            transition: all 0.2s ease;
+        }
+
+        .file-remove:hover {
+            opacity: 0.8;
+        }
+
+        /* ============================================
+           CONTROLS
+        ============================================ */
+        .controls-section {
+            margin-bottom: 1.5rem;
+        }
+
+        .section-title {
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin-bottom: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .form-group {
+            margin-bottom: 1rem;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: var(--text-primary);
+            margin-bottom: 0.5rem;
+        }
+
+        .form-input,
+        .form-select {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 0.875rem;
+            transition: all 0.2s ease;
+        }
+
+        .form-input:focus,
+        .form-select:focus {
+            outline: none;
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 0 3px var(--accent-light);
+        }
+
+        .checkbox-group {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 0.75rem;
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            cursor: pointer;
+            font-size: 0.875rem;
+            color: var(--text-primary);
+        }
+
+        .checkbox-label input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            accent-color: var(--accent-primary);
+        }
+
+        .radio-group {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .radio-label {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            cursor: pointer;
+            font-size: 0.875rem;
+            color: var(--text-primary);
+        }
+
+        .radio-label input[type="radio"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            accent-color: var(--accent-primary);
+        }
+
+        .range-input {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .range-input input[type="range"] {
+            flex: 1;
+        }
+
+        .range-value {
+            font-family: 'Space Mono', monospace;
+            font-weight: 600;
+            color: var(--accent-primary);
+            min-width: 60px;
+            text-align: right;
+        }
+
+        /* ============================================
+           BUTTONS
+        ============================================ */
+        .btn {
+            padding: 0.875rem 1.5rem;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.875rem;
+            font-weight: 600;
+            transition: all 0.2s ease;
+            font-family: inherit;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+
+        .btn-primary {
+            background: var(--accent-primary);
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: var(--accent-hover);
+            transform: translateY(-1px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-secondary:hover {
+            background: var(--accent-light);
+            border-color: var(--accent-primary);
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 0.75rem;
+            margin-top: 1.5rem;
+        }
+
+        .btn-block {
+            width: 100%;
+        }
+
+        /* ============================================
+           PROGRESS
+        ============================================ */
+        .progress-container {
+            margin-top: 1.5rem;
+            display: none;
+        }
+
+        .progress-container.active {
+            display: block;
+        }
+
+        .progress-bar-wrapper {
+            background: var(--bg-primary);
+            border-radius: 8px;
+            height: 12px;
+            overflow: hidden;
+            margin-bottom: 0.75rem;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent-primary), #00a8ff);
+            width: 0%;
+            transition: width 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .progress-bar::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            right: 0;
+            background: linear-gradient(
+                90deg,
+                transparent,
+                rgba(255,255,255,0.3),
+                transparent
+            );
+            animation: shimmer 2s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        .progress-text {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            font-family: 'Space Mono', monospace;
+            text-align: center;
+        }
+
+        /* ============================================
+           OUTPUT
+        ============================================ */
+        .output-area {
+            width: 100%;
+            min-height: 400px;
+            padding: 1rem;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-family: 'Space Mono', monospace;
+            font-size: 0.875rem;
+            line-height: 1.6;
+            resize: vertical;
+        }
+
+        .output-area:focus {
+            outline: none;
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 0 3px var(--accent-light);
+        }
+
+        .output-stats {
+            display: flex;
+            gap: 2rem;
+            margin-top: 1rem;
+            padding: 1rem;
+            background: var(--bg-primary);
+            border-radius: 8px;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 0.25rem;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--accent-primary);
+            font-family: 'Space Mono', monospace;
+        }
+
+        /* ============================================
+           PREVIEW
+        ============================================ */
+        .preview-container {
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+            min-height: 300px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .preview-image {
+            max-width: 100%;
+            max-height: 400px;
+            object-fit: contain;
+            border-radius: 4px;
+        }
+
+        .preview-placeholder {
+            color: var(--text-tertiary);
+            font-size: 0.875rem;
+            text-align: center;
+        }
+
+        /* ============================================
+           ALERTS
+        ============================================ */
+        .alert {
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            font-size: 0.875rem;
+            display: none;
+        }
+
+        .alert.show {
+            display: block;
+        }
+
+        .alert-error {
+            background: rgba(220, 53, 69, 0.1);
+            border: 1px solid var(--error);
+            color: var(--error);
+        }
+
+        .alert-warning {
+            background: rgba(255, 193, 7, 0.1);
+            border: 1px solid var(--warning);
+            color: var(--warning);
+        }
+
+        .alert-success {
+            background: rgba(40, 167, 69, 0.1);
+            border: 1px solid var(--success);
+            color: var(--success);
+        }
+
+        /* ============================================
+           ANIMATIONS
+        ============================================ */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .panel {
+            animation: fadeIn 0.5s ease;
+        }
+
+        /* ============================================
+           RESPONSIVE
+        ============================================ */
+        @media (max-width: 768px) {
+            .header {
+                padding: 1rem;
+            }
+
+            .container {
+                padding: 1rem;
+                gap: 1rem;
+            }
+
+            .panel {
+                padding: 1rem;
+            }
+
+            .checkbox-group {
+                grid-template-columns: 1fr;
+            }
+
+            .btn-group {
+                flex-direction: column;
+            }
+
+            .output-stats {
+                flex-direction: column;
+                gap: 1rem;
+            }
+        }
+
+        /* ============================================
+           UTILITY CLASSES
+        ============================================ */
+        .hidden {
+            display: none !important;
+        }
+
+        .text-center {
+            text-align: center;
+        }
+
+        .mt-1 { margin-top: 0.5rem; }
+        .mt-2 { margin-top: 1rem; }
+        .mt-3 { margin-top: 1.5rem; }
+
+        .mb-1 { margin-bottom: 0.5rem; }
+        .mb-2 { margin-bottom: 1rem; }
+        .mb-3 { margin-bottom: 1.5rem; }
+    </style>
+</head>
+<body>
+    <!-- HEADER -->
+    <header class="header">
+        <div class="header-content">
+            <div class="logo">
+                <div class="logo-icon">OCR</div>
+                <h1>Text Extractor <span>v1.0</span></h1>
+            </div>
+            <button class="theme-toggle" id="themeToggle">
+                <span id="themeIcon">🌙 Dark Mode</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- MAIN CONTAINER -->
+    <div class="container">
+        <!-- LEFT PANEL: INPUT & CONTROLS -->
+        <div>
+            <!-- FILE UPLOAD PANEL -->
+            <div class="panel">
+                <div class="panel-header">
+                    <h2 class="panel-title">File Upload</h2>
+                    <span class="panel-badge" id="fileCount">0 files</span>
+                </div>
+
+                <div class="upload-zone" id="uploadZone">
+                    <div class="upload-icon">📄</div>
+                    <div class="upload-text">Click to select files or drag & drop</div>
+                    <div class="upload-hint">Supports: PNG, JPG, JPEG, PDF (max 50MB per file)</div>
+                </div>
+                <input type="file" id="fileInput" accept=".png,.jpg,.jpeg,.pdf" multiple>
+
+                <div class="file-list" id="fileList"></div>
+            </div>
+
+            <!-- OCR CONTROLS PANEL -->
+            <div class="panel mt-2">
+                <div class="panel-header">
+                    <h2 class="panel-title">OCR Settings</h2>
+                </div>
+
+                <!-- Language Selection -->
+                <div class="controls-section">
+                    <div class="section-title">Language</div>
+                    <div class="form-group">
+                        <label class="form-label" for="languageSelect">OCR Language</label>
+                        <select class="form-select" id="languageSelect">
+                            <option value="eng">English</option>
+                            <option value="eng+hin">English + Hindi</option>
+                            <option value="spa">Spanish</option>
+                            <option value="fra">French</option>
+                            <option value="deu">German</option>
+                            <option value="custom">Custom (enter below)</option>
+                        </select>
+                    </div>
+                    <div class="form-group hidden" id="customLangGroup">
+                        <label class="form-label" for="customLang">Custom Language Code</label>
+                        <input type="text" class="form-input" id="customLang" placeholder="e.g., eng+spa+fra">
+                    </div>
+                </div>
+
+                <!-- Image Preprocessing -->
+                <div class="controls-section">
+                    <div class="section-title">Image Preprocessing</div>
+                    <div class="checkbox-group">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="preprocessGrayscale">
+                            <span>Grayscale</span>
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="preprocessContrast">
+                            <span>Increase Contrast</span>
+                        </label>
+                    </div>
+                    <div class="form-group mt-2">
+                        <label class="form-label">Image Scale: <span id="scaleValue">1.0x</span></label>
+                        <div class="range-input">
+                            <input type="range" id="imageScale" min="0.5" max="2.0" step="0.1" value="1.0">
+                            <span class="range-value" id="scaleDisplay">1.0x</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- OCR Mode -->
+                <div class="controls-section">
+                    <div class="section-title">OCR Mode</div>
+                    <div class="radio-group">
+                        <label class="radio-label">
+                            <input type="radio" name="ocrMode" value="fast" id="modeFast">
+                            <span>Fast</span>
+                        </label>
+                        <label class="radio-label">
+                            <input type="radio" name="ocrMode" value="balanced" id="modeBalanced" checked>
+                            <span>Balanced</span>
+                        </label>
+                        <label class="radio-label">
+                            <input type="radio" name="ocrMode" value="accurate" id="modeAccurate">
+                            <span>Accurate</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- PDF Options -->
+                <div class="controls-section" id="pdfOptions" style="display: none;">
+                    <div class="section-title">PDF Options</div>
+                    <div class="form-group">
+                        <label class="form-label">
+                            <input type="checkbox" id="allPages" checked>
+                            Extract All Pages
+                        </label>
+                    </div>
+                    <div class="form-group hidden" id="pageRangeGroup">
+                        <label class="form-label" for="pageRange">Page Range (e.g., 1-5)</label>
+                        <input type="text" class="form-input" id="pageRange" placeholder="1-5">
+                    </div>
+                </div>
+
+                <!-- Text Cleanup -->
+                <div class="controls-section">
+                    <div class="section-title">Text Cleanup</div>
+                    <div class="checkbox-group">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="cleanupLineBreaks" checked>
+                            <span>Remove Extra Line Breaks</span>
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="cleanupWhitespace" checked>
+                            <span>Normalize Whitespace</span>
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="cleanupNonAscii">
+                            <span>Remove Non-ASCII</span>
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="preserveFormatting">
+                            <span>Preserve Formatting</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Start Button -->
+                <button class="btn btn-primary btn-block" id="startOCR" disabled>
+                    🚀 Start OCR Processing
+                </button>
+
+                <!-- Progress -->
+                <div class="progress-container" id="progressContainer">
+                    <div class="progress-bar-wrapper">
+                        <div class="progress-bar" id="progressBar"></div>
+                    </div>
+                    <div class="progress-text" id="progressText">Initializing...</div>
+                </div>
+
+                <!-- Alert -->
+                <div class="alert alert-error" id="errorAlert"></div>
+                <div class="alert alert-warning" id="warningAlert"></div>
+                <div class="alert alert-success" id="successAlert"></div>
+            </div>
+        </div>
+
+        <!-- RIGHT PANEL: PREVIEW & OUTPUT -->
+        <div>
+            <!-- PREVIEW PANEL -->
+            <div class="panel">
+                <div class="panel-header">
+                    <h2 class="panel-title">Preview</h2>
+                </div>
+                <div class="preview-container" id="previewContainer">
+                    <div class="preview-placeholder">No file selected</div>
+                </div>
+            </div>
+
+            <!-- OUTPUT PANEL -->
+            <div class="panel mt-2">
+                <div class="panel-header">
+                    <h2 class="panel-title">Extracted Text</h2>
+                </div>
+
+                <textarea class="output-area" id="outputText" placeholder="Extracted text will appear here..."></textarea>
+
+                <div class="output-stats">
+                    <div class="stat-item">
+                        <div class="stat-label">Characters</div>
+                        <div class="stat-value" id="charCount">0</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">Words</div>
+                        <div class="stat-value" id="wordCount">0</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">Lines</div>
+                        <div class="stat-value" id="lineCount">0</div>
+                    </div>
+                </div>
+
+                <div class="btn-group">
+                    <button class="btn btn-secondary" id="copyBtn">📋 Copy</button>
+                    <button class="btn btn-secondary" id="downloadTxt">💾 Download TXT</button>
+                    <button class="btn btn-secondary" id="clearBtn">🗑️ Clear</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPTS -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script>
+        // ============================================
+        // INITIALIZATION
+        // ============================================
+        document.addEventListener('DOMContentLoaded', () => {
+            // Set PDF.js worker
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+            // Initialize app
+            initializeApp();
+        });
+
+        // ============================================
+        // GLOBAL STATE
+        // ============================================
+        const AppState = {
+            files: [],
+            currentWorker: null,
+            isProcessing: false,
+            extractedTexts: new Map(), // Store results per file
+            theme: localStorage.getItem('theme') || 'light'
+        };
+
+        // ============================================
+        // APP INITIALIZATION
+        // ============================================
+        function initializeApp() {
+            // Apply saved theme
+            document.documentElement.setAttribute('data-theme', AppState.theme);
+            updateThemeIcon();
+
+            // Setup event listeners
+            setupEventListeners();
+
+            // Initialize Tesseract worker
+            initializeTesseract();
+        }
+
+        // ============================================
+        // EVENT LISTENERS
+        // ============================================
+        function setupEventListeners() {
+            // Theme toggle
+            document.getElementById('themeToggle').addEventListener('click', toggleTheme);
+
+            // File upload
+            const uploadZone = document.getElementById('uploadZone');
+            const fileInput = document.getElementById('fileInput');
+
+            uploadZone.addEventListener('click', () => fileInput.click());
+            fileInput.addEventListener('change', handleFileSelect);
+
+            // Drag and drop
+            uploadZone.addEventListener('dragover', handleDragOver);
+            uploadZone.addEventListener('dragleave', handleDragLeave);
+            uploadZone.addEventListener('drop', handleFileDrop);
+
+            // Language selection
+            document.getElementById('languageSelect').addEventListener('change', (e) => {
+                const customGroup = document.getElementById('customLangGroup');
+                customGroup.classList.toggle('hidden', e.target.value !== 'custom');
+            });
+
+            // Image scale slider
+            const scaleSlider = document.getElementById('imageScale');
+            scaleSlider.addEventListener('input', (e) => {
+                document.getElementById('scaleDisplay').textContent = e.target.value + 'x';
+            });
+
+            // All pages checkbox
+            document.getElementById('allPages').addEventListener('change', (e) => {
+                document.getElementById('pageRangeGroup').classList.toggle('hidden', e.target.checked);
+            });
+
+            // OCR buttons
+            document.getElementById('startOCR').addEventListener('click', startOCRProcessing);
+            document.getElementById('copyBtn').addEventListener('click', copyToClipboard);
+            document.getElementById('downloadTxt').addEventListener('click', downloadTxt);
+            document.getElementById('clearBtn').addEventListener('click', clearOutput);
+
+            // Output text change
+            document.getElementById('outputText').addEventListener('input', updateStats);
+        }
+
+        // ============================================
+        // THEME MANAGEMENT
+        // ============================================
+        function toggleTheme() {
+            AppState.theme = AppState.theme === 'light' ? 'dark' : 'light';
+            document.documentElement.setAttribute('data-theme', AppState.theme);
+            localStorage.setItem('theme', AppState.theme);
+            updateThemeIcon();
+        }
+
+        function updateThemeIcon() {
+            const icon = document.getElementById('themeIcon');
+            icon.textContent = AppState.theme === 'light' ? '🌙 Dark Mode' : '☀️ Light Mode';
+        }
+
+        // ============================================
+        // FILE HANDLING
+        // ============================================
+        function handleFileSelect(e) {
+            const files = Array.from(e.target.files);
+            addFiles(files);
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.currentTarget.classList.add('drag-over');
+        }
+
+        function handleDragLeave(e) {
+            e.currentTarget.classList.remove('drag-over');
+        }
+
+        function handleFileDrop(e) {
+            e.preventDefault();
+            e.currentTarget.classList.remove('drag-over');
+            const files = Array.from(e.dataTransfer.files);
+            addFiles(files);
+        }
+
+        function addFiles(files) {
+            // Validate files
+            const validFiles = files.filter(file => {
+                const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'application/pdf'];
+                const maxSize = 50 * 1024 * 1024; // 50MB
+
+                if (!validTypes.includes(file.type)) {
+                    showAlert('error', `Invalid file type: ${file.name}`);
+                    return false;
+                }
+
+                if (file.size > maxSize) {
+                    showAlert('error', `File too large: ${file.name} (max 50MB)`);
+                    return false;
+                }
+
+                return true;
+            });
+
+            // Add to state
+            validFiles.forEach(file => {
+                if (!AppState.files.find(f => f.name === file.name && f.size === file.size)) {
+                    AppState.files.push(file);
+                }
+            });
+
+            // Update UI
+            updateFileList();
+            updateStartButton();
+            checkPDFFiles();
+
+            // Show preview of first file
+            if (AppState.files.length > 0) {
+                showFilePreview(AppState.files[0]);
+            }
+        }
+
+        function updateFileList() {
+            const fileList = document.getElementById('fileList');
+            const fileCount = document.getElementById('fileCount');
+
+            fileCount.textContent = `${AppState.files.length} file${AppState.files.length !== 1 ? 's' : ''}`;
+
+            if (AppState.files.length === 0) {
+                fileList.innerHTML = '';
+                return;
+            }
+
+            fileList.innerHTML = AppState.files.map((file, index) => `
+                <div class="file-item">
+                    <div class="file-info">
+                        <div class="file-name">${file.name}</div>
+                        <div class="file-meta">
+                            ${file.type.split('/')[1].toUpperCase()} • ${formatFileSize(file.size)}
+                        </div>
+                    </div>
+                    <button class="file-remove" onclick="removeFile(${index})">Remove</button>
+                </div>
+            `).join('');
+        }
+
+        function removeFile(index) {
+            AppState.files.splice(index, 1);
+            updateFileList();
+            updateStartButton();
+            checkPDFFiles();
+
+            if (AppState.files.length > 0) {
+                showFilePreview(AppState.files[0]);
+            } else {
+                clearPreview();
+            }
+        }
+
+        function checkPDFFiles() {
+            const hasPDF = AppState.files.some(f => f.type === 'application/pdf');
+            document.getElementById('pdfOptions').style.display = hasPDF ? 'block' : 'none';
+        }
+
+        function updateStartButton() {
+            const btn = document.getElementById('startOCR');
+            btn.disabled = AppState.files.length === 0 || AppState.isProcessing;
+        }
+
+        // ============================================
+        // FILE PREVIEW
+        // ============================================
+        async function showFilePreview(file) {
+            const container = document.getElementById('previewContainer');
+
+            if (file.type.startsWith('image/')) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    container.innerHTML = `<img src="${e.target.result}" class="preview-image" alt="Preview">`;
+                };
+                reader.readAsDataURL(file);
+            } else if (file.type === 'application/pdf') {
+                try {
+                    const arrayBuffer = await file.arrayBuffer();
+                    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                    const page = await pdf.getPage(1);
+                    
+                    const scale = 1.5;
+                    const viewport = page.getViewport({ scale });
+                    
+                    const canvas = document.createElement('canvas');
+                    const context = canvas.getContext('2d');
+                    canvas.height = viewport.height;
+                    canvas.width = viewport.width;
+                    
+                    await page.render({
+                        canvasContext: context,
+                        viewport: viewport
+                    }).promise;
+                    
+                    container.innerHTML = '';
+                    container.appendChild(canvas);
+                    canvas.className = 'preview-image';
+                } catch (error) {
+                    container.innerHTML = '<div class="preview-placeholder">PDF preview error</div>';
+                }
+            }
+        }
+
+        function clearPreview() {
+            document.getElementById('previewContainer').innerHTML = 
+                '<div class="preview-placeholder">No file selected</div>';
+        }
+
+        // ============================================
+        // TESSERACT INITIALIZATION
+        // ============================================
+        async function initializeTesseract() {
+            // Worker will be created when needed during processing
+            // This avoids initialization conflicts
+            console.log('Tesseract ready - worker will be created on demand');
+        }
+
+        // ============================================
+        // OCR PROCESSING
+        // ============================================
+        async function startOCRProcessing() {
+            if (AppState.isProcessing || AppState.files.length === 0) return;
+
+            AppState.isProcessing = true;
+            updateStartButton();
+            showProgress(true);
+            clearAlerts();
+
+            try {
+                let allText = '';
+                let processedCount = 0;
+
+                for (const file of AppState.files) {
+                    updateProgress(
+                        (processedCount / AppState.files.length) * 100,
+                        `Processing ${file.name}...`
+                    );
+
+                    let fileText = '';
+
+                    if (file.type.startsWith('image/')) {
+                        fileText = await processImage(file);
+                    } else if (file.type === 'application/pdf') {
+                        fileText = await processPDF(file);
+                    }
+
+                    // Apply text cleanup
+                    fileText = cleanupText(fileText);
+
+                    // Store result
+                    AppState.extractedTexts.set(file.name, fileText);
+
+                    allText += `\n\n=== ${file.name} ===\n\n${fileText}`;
+                    processedCount++;
+                }
+
+                // Update output
+                document.getElementById('outputText').value = allText.trim();
+                updateStats();
+
+                updateProgress(100, 'Processing complete!');
+                setTimeout(() => showProgress(false), 2000);
+                showAlert('success', `Successfully processed ${processedCount} file(s)`);
+
+            } catch (error) {
+                showAlert('error', `OCR failed: ${error.message}`);
+                console.error(error);
+            } finally {
+                AppState.isProcessing = false;
+                updateStartButton();
+            }
+        }
+
+        // ============================================
+        // IMAGE OCR
+        // ============================================
+        async function processImage(file) {
+            try {
+                // Get settings
+                const language = getSelectedLanguage();
+                const ocrMode = getOCRMode();
+
+                updateProgress(10, 'Preprocessing image...');
+
+                // Preprocess if needed
+                const imageData = await preprocessImage(file);
+
+                updateProgress(20, 'Initializing OCR engine...');
+
+                // Reinitialize worker for each file to avoid state issues
+                if (AppState.currentWorker) {
+                    await AppState.currentWorker.terminate();
+                }
+                
+                // Create worker
+                AppState.currentWorker = await Tesseract.createWorker();
+
+                updateProgress(40, 'Loading language model...');
+
+                // Load language and initialize
+                await AppState.currentWorker.loadLanguage(language);
+                await AppState.currentWorker.initialize(language);
+
+                updateProgress(60, 'Configuring OCR settings...');
+
+                // Set parameters based on mode
+                const params = getOCRParameters(ocrMode);
+                await AppState.currentWorker.setParameters(params);
+
+                updateProgress(70, 'Recognizing text...');
+
+                // Perform OCR without logger
+                const { data } = await AppState.currentWorker.recognize(imageData);
+
+                updateProgress(100, 'Complete!');
+
+                return data.text;
+
+            } catch (error) {
+                console.error('Image OCR Error:', error);
+                throw new Error(`Image OCR failed: ${error.message}`);
+            }
+        }
+
+        // ============================================
+        // PDF OCR
+        // ============================================
+        async function processPDF(file) {
+            try {
+                const arrayBuffer = await file.arrayBuffer();
+                const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                
+                // Get page range
+                const { startPage, endPage } = getPDFPageRange(pdf.numPages);
+                
+                let allText = '';
+                const language = getSelectedLanguage();
+                const ocrMode = getOCRMode();
+
+                updateProgress(10, 'Initializing PDF processing...');
+
+                // Reinitialize worker for PDF
+                if (AppState.currentWorker) {
+                    await AppState.currentWorker.terminate();
+                }
+                
+                // Create worker
+                AppState.currentWorker = await Tesseract.createWorker();
+
+                updateProgress(20, 'Loading language model...');
+
+                // Load language once
+                await AppState.currentWorker.loadLanguage(language);
+                await AppState.currentWorker.initialize(language);
+                await AppState.currentWorker.setParameters(getOCRParameters(ocrMode));
+
+                const totalPages = endPage - startPage + 1;
+
+                for (let pageNum = startPage; pageNum <= endPage; pageNum++) {
+                    const pageProgress = 30 + ((pageNum - startPage) / totalPages) * 60;
+                    updateProgress(
+                        pageProgress,
+                        `Processing page ${pageNum} of ${endPage}...`
+                    );
+
+                    const page = await pdf.getPage(pageNum);
+                    const scale = parseFloat(document.getElementById('imageScale').value);
+                    const viewport = page.getViewport({ scale: scale * 2 });
+                    
+                    const canvas = document.createElement('canvas');
+                    const context = canvas.getContext('2d');
+                    canvas.height = viewport.height;
+                    canvas.width = viewport.width;
+                    
+                    await page.render({
+                        canvasContext: context,
+                        viewport: viewport
+                    }).promise;
+
+                    // Convert canvas to blob and process
+                    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+                    
+                    // Recognize without logger
+                    const { data } = await AppState.currentWorker.recognize(blob);
+                    allText += `\n--- Page ${pageNum} ---\n${data.text}\n`;
+                }
+
+                updateProgress(100, 'PDF processing complete!');
+
+                return allText;
+
+            } catch (error) {
+                console.error('PDF OCR Error:', error);
+                throw new Error(`PDF OCR failed: ${error.message}`);
+            }
+        }
+
+        // ============================================
+        // IMAGE PREPROCESSING
+        // ============================================
+        async function preprocessImage(file) {
+            const grayscale = document.getElementById('preprocessGrayscale').checked;
+            const contrast = document.getElementById('preprocessContrast').checked;
+            const scale = parseFloat(document.getElementById('imageScale').value);
+
+            // If no preprocessing needed, return the file as-is
+            if (!grayscale && !contrast && scale === 1.0) {
+                return file;
+            }
+
+            // Apply preprocessing
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                const reader = new FileReader();
+
+                reader.onerror = () => reject(new Error('Failed to read image'));
+                
+                reader.onload = (e) => {
+                    img.onerror = () => reject(new Error('Failed to load image'));
+                    
+                    img.onload = () => {
+                        try {
+                            const canvas = document.createElement('canvas');
+                            const ctx = canvas.getContext('2d');
+
+                            canvas.width = img.width * scale;
+                            canvas.height = img.height * scale;
+
+                            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                            if (grayscale || contrast) {
+                                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                                const data = imageData.data;
+
+                                for (let i = 0; i < data.length; i += 4) {
+                                    if (grayscale) {
+                                        const gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+                                        data[i] = data[i + 1] = data[i + 2] = gray;
+                                    }
+
+                                    if (contrast) {
+                                        const factor = 1.5;
+                                        data[i] = Math.min(255, ((data[i] - 128) * factor) + 128);
+                                        data[i + 1] = Math.min(255, ((data[i + 1] - 128) * factor) + 128);
+                                        data[i + 2] = Math.min(255, ((data[i + 2] - 128) * factor) + 128);
+                                    }
+                                }
+
+                                ctx.putImageData(imageData, 0, 0);
+                            }
+
+                            canvas.toBlob((blob) => {
+                                if (blob) {
+                                    resolve(blob);
+                                } else {
+                                    reject(new Error('Failed to create blob'));
+                                }
+                            }, 'image/png');
+                        } catch (error) {
+                            reject(error);
+                        }
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // ============================================
+        // OCR SETTINGS
+        // ============================================
+        function getSelectedLanguage() {
+            const select = document.getElementById('languageSelect');
+            if (select.value === 'custom') {
+                return document.getElementById('customLang').value || 'eng';
+            }
+            return select.value;
+        }
+
+        function getOCRMode() {
+            const radios = document.getElementsByName('ocrMode');
+            for (const radio of radios) {
+                if (radio.checked) return radio.value;
+            }
+            return 'balanced';
+        }
+
+        function getOCRParameters(mode) {
+            const params = {
+                tessedit_pageseg_mode: Tesseract.PSM.AUTO
+            };
+
+            switch (mode) {
+                case 'fast':
+                    params.tessedit_ocr_engine_mode = Tesseract.OEM.DEFAULT;
+                    break;
+                case 'accurate':
+                    params.tessedit_ocr_engine_mode = Tesseract.OEM.LSTM_ONLY;
+                    break;
+                default: // balanced
+                    params.tessedit_ocr_engine_mode = Tesseract.OEM.LSTM_ONLY;
+            }
+
+            return params;
+        }
+
+        function getPDFPageRange(totalPages) {
+            const allPages = document.getElementById('allPages').checked;
+            
+            if (allPages) {
+                return { startPage: 1, endPage: totalPages };
+            }
+
+            const rangeInput = document.getElementById('pageRange').value;
+            const match = rangeInput.match(/^(\d+)-(\d+)$/);
+
+            if (match) {
+                return {
+                    startPage: Math.max(1, parseInt(match[1])),
+                    endPage: Math.min(totalPages, parseInt(match[2]))
+                };
+            }
+
+            return { startPage: 1, endPage: 1 };
+        }
+
+        // ============================================
+        // TEXT CLEANUP
+        // ============================================
+        function cleanupText(text) {
+            let cleaned = text;
+
+            if (document.getElementById('cleanupLineBreaks').checked) {
+                cleaned = cleaned.replace(/\n{3,}/g, '\n\n');
+            }
+
+            if (document.getElementById('cleanupWhitespace').checked) {
+                cleaned = cleaned.replace(/[ \t]+/g, ' ');
+                cleaned = cleaned.replace(/^\s+|\s+$/gm, '');
+            }
+
+            if (document.getElementById('cleanupNonAscii').checked) {
+                cleaned = cleaned.replace(/[^\x00-\x7F]/g, '');
+            }
+
+            if (!document.getElementById('preserveFormatting').checked) {
+                cleaned = cleaned.replace(/\n/g, ' ');
+                cleaned = cleaned.replace(/\s+/g, ' ');
+            }
+
+            return cleaned;
+        }
+
+        // ============================================
+        // OUTPUT MANAGEMENT
+        // ============================================
+        function updateStats() {
+            const text = document.getElementById('outputText').value;
+            
+            const chars = text.length;
+            const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+            const lines = text.split('\n').length;
+
+            document.getElementById('charCount').textContent = chars.toLocaleString();
+            document.getElementById('wordCount').textContent = words.toLocaleString();
+            document.getElementById('lineCount').textContent = lines.toLocaleString();
+        }
+
+        function copyToClipboard() {
+            const text = document.getElementById('outputText').value;
+            navigator.clipboard.writeText(text).then(() => {
+                showAlert('success', 'Copied to clipboard!');
+            }).catch(() => {
+                showAlert('error', 'Failed to copy');
+            });
+        }
+
+        function downloadTxt() {
+            const text = document.getElementById('outputText').value;
+            if (!text) {
+                showAlert('warning', 'No text to download');
+                return;
+            }
+
+            const blob = new Blob([text], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `ocr-output-${Date.now()}.txt`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showAlert('success', 'Downloaded successfully!');
+        }
+
+        function clearOutput() {
+            document.getElementById('outputText').value = '';
+            updateStats();
+        }
+
+        // ============================================
+        // PROGRESS & ALERTS
+        // ============================================
+        function showProgress(show) {
+            const container = document.getElementById('progressContainer');
+            container.classList.toggle('active', show);
+            if (!show) {
+                updateProgress(0, '');
+            }
+        }
+
+        function updateProgress(percent, text) {
+            document.getElementById('progressBar').style.width = `${percent}%`;
+            document.getElementById('progressText').textContent = text;
+        }
+
+        function showAlert(type, message) {
+            clearAlerts();
+            const alert = document.getElementById(`${type}Alert`);
+            alert.textContent = message;
+            alert.classList.add('show');
+            setTimeout(() => alert.classList.remove('show'), 5000);
+        }
+
+        function clearAlerts() {
+            ['error', 'warning', 'success'].forEach(type => {
+                document.getElementById(`${type}Alert`).classList.remove('show');
+            });
+        }
+
+        // ============================================
+        // UTILITY FUNCTIONS
+        // ============================================
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+        }
+
+        // Make removeFile global for inline onclick
+        window.removeFile = removeFile;
+    </script>
+</body>
+</html>
